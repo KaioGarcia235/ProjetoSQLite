@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View, FlatList } from "react-native";
+import { StyleSheet, View, FlatList, ScrollView } from "react-native";
 import {
   Provider as PaperProvider,
   Appbar,
@@ -7,161 +7,242 @@ import {
   TextInput,
   Card,
   Text,
+  Button,
+  Portal,
+  Modal,
+  Searchbar,
+  Chip,
 } from "react-native-paper";
 import {
   Conexao,
   createTable,
-  selectFilmes,
-  inserirFilme,
-  deleteFilme,
-  updateFilme,
-  selectFilmeId,
+  selectItens,
+  inserirItem,
+  deleteItem,
+  updateItem,
+  selectItemId,
 } from "./Conf/Banco";
-import FilmeForm from "./components/FilmeForm";
-import FilmeList from "./components/FilmeList";
+import ItemForm from "./components/ItemForm";
+import ItemList from "./components/ItemList";
 
 export default function App() {
   const [db, setDb] = useState<any>(null);
-  const [filmes, setFilmes] = useState<any[]>([]);
+  const [itens, setItens] = useState<any[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [editFilme, setEditFilme] = useState<any>(null);
-  const [buscaId, setBuscaId] = useState("");
-  const [resultadoBusca, setResultadoBusca] = useState<any>(null);
+  const [editItem, setEditItem] = useState<any>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filteredItens, setFilteredItens] = useState<any[]>([]);
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
   useEffect(() => {
     async function init() {
       const database = await Conexao();
       setDb(database);
       await createTable(database);
-      carregarFilmes(database);
+      carregarItens(database);
     }
     init();
   }, []);
 
-  async function carregarFilmes(database = db) {
+  useEffect(() => {
+    if (searchQuery === "") {
+      setFilteredItens(itens);
+    } else {
+      const filtered = itens.filter(item =>
+        item.NOME.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      setFilteredItens(filtered);
+    }
+  }, [searchQuery, itens]);
+
+  async function carregarItens(database = db) {
     if (!database) return;
-    const data = await selectFilmes(database);
-    setFilmes(data);
+    const data = await selectItens(database);
+    setItens(data);
   }
 
-  async function salvarFilme(titulo: string, ano: string) {
-    if (editFilme) {
-      await updateFilme(db, editFilme.ID_FILME, titulo, ano);
-      setEditFilme(null);
+  async function salvarItem(nome: string, quantidade: string) {
+    if (editItem) {
+      await updateItem(db, editItem.ID_ITEM, nome, quantidade);
+      setEditItem(null);
     } else {
-      await inserirFilme(db, titulo, ano);
+      await inserirItem(db, nome, quantidade);
     }
-    carregarFilmes();
+    carregarItens();
     setShowForm(false);
   }
 
-  async function excluirFilme(id: number) {
-    await deleteFilme(db, id);
-    carregarFilmes();
-  }
-
-  async function buscarFilmePorId() {
-    if (!buscaId) return;
-    const filme = await selectFilmeId(db, Number(buscaId));
-    setResultadoBusca(
-      filme || { TITULO: "Não encontrado", ANO: "-", ID_FILME: buscaId }
-    );
+  async function excluirItem(id: number) {
+    await deleteItem(db, id);
+    carregarItens();
   }
 
   return (
     <PaperProvider>
-      <Appbar.Header>
-        <Appbar.Content title="🎬 Meus Filmes" subtitle="CRUD com SQLite" />
+      <Appbar.Header style={styles.header}>
+        <Appbar.Content
+          title="Minha Lista de Compras"
+          titleStyle={styles.title}
+        />
+        <Appbar.Action
+          icon={viewMode === "list" ? "view-grid" : "view-list"}
+          onPress={() => setViewMode(viewMode === "list" ? "grid" : "list")}
+        />
       </Appbar.Header>
 
       <View style={styles.container}>
-        {showForm ? (
-          <FilmeForm
-            onSave={salvarFilme}
-            onCancel={() => {
-              setShowForm(false);
-              setEditFilme(null);
-            }}
-            filme={editFilme}
+        <View style={styles.searchContainer}>
+          <Searchbar
+            placeholder="Buscar itens..."
+            onChangeText={setSearchQuery}
+            value={searchQuery}
+            style={styles.searchbar}
+            iconColor="#6200ee"
+          />
+          <Chip
+            style={styles.chip}
+            onPress={() => setSearchQuery("")}
+          >
+            {filteredItens.length} itens
+          </Chip>
+        </View>
+
+        {filteredItens.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyText}>Nenhum item na lista</Text>
+            <Text style={styles.emptySubtext}>
+              {searchQuery ? "Tente uma busca diferente" : "Adicione itens clicando no botão +"}
+            </Text>
+          </View>
+        ) : viewMode === "list" ? (
+          <FlatList
+            data={filteredItens}
+            keyExtractor={(item) => item.ID_ITEM.toString()}
+            renderItem={({ item }) => (
+              <ItemList
+                item={item}
+                onEdit={() => {
+                  setEditItem(item);
+                  setShowForm(true);
+                }}
+                onDelete={() => excluirItem(item.ID_ITEM)}
+                viewMode={viewMode}
+              />
+            )}
+            contentContainerStyle={styles.listContent}
           />
         ) : (
-          <>
-            <Card style={styles.cardBusca}>
-              <Card.Title title="🔎 Buscar Filme por ID" />
-              <Card.Content>
-                <TextInput
-                  label="ID do Filme"
-                  value={buscaId}
-                  onChangeText={setBuscaId}
-                  keyboardType="numeric"
-                  style={styles.input}
-                />
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <FAB
-                    small
-                    icon="magnify"
-                    label="Buscar"
-                    onPress={buscarFilmePorId}
-                  />
-                  <FAB
-                    small
-                    icon="refresh"
-                    label="Limpar"
-                    onPress={() => setResultadoBusca(null)}
-                  />
-                </View>
-                {resultadoBusca && (
-                  <Card style={styles.resultado}>
-                    <Card.Title
-                      title={`#${resultadoBusca.ID_FILME} - ${resultadoBusca.TITULO}`}
-                      subtitle={`Ano: ${resultadoBusca.ANO}`}
-                    />
-                  </Card>
-                )}
-              </Card.Content>
-            </Card>
-
-            <Text style={styles.tituloLista}>📽️ Lista de Filmes</Text>
-            <FlatList
-              data={filmes}
-              keyExtractor={(item) => item.ID_FILME.toString()}
-              renderItem={({ item }) => (
-                <FilmeList
-                  filme={item}
-                  onEdit={() => {
-                    setEditFilme(item);
-                    setShowForm(true);
-                  }}
-                  onDelete={() => excluirFilme(item.ID_FILME)}
-                />
-              )}
-            />
-          </>
-        )}
-
-        {!showForm && (
-          <FAB
-            style={styles.fab}
-            icon="plus"
-            label="Adicionar"
-            onPress={() => setShowForm(true)}
+          <FlatList
+            data={filteredItens}
+            keyExtractor={(item) => item.ID_ITEM.toString()}
+            numColumns={2}
+            renderItem={({ item }) => (
+              <ItemList
+                item={item}
+                onEdit={() => {
+                  setEditItem(item);
+                  setShowForm(true);
+                }}
+                onDelete={() => excluirItem(item.ID_ITEM)}
+                viewMode={viewMode}
+              />
+            )}
+            contentContainerStyle={styles.gridContent}
           />
         )}
+
+        <Portal>
+          <Modal
+            visible={showForm}
+            onDismiss={() => {
+              setShowForm(false);
+              setEditItem(null);
+            }}
+            contentContainerStyle={styles.modal}
+          >
+            <ItemForm
+              onSave={salvarItem}
+              onCancel={() => {
+                setShowForm(false);
+                setEditItem(null);
+              }}
+              item={editItem}
+            />
+          </Modal>
+        </Portal>
+
+        <FAB
+          style={styles.fab}
+          icon="plus"
+          onPress={() => setShowForm(true)}
+          color="white"
+        />
       </View>
     </PaperProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 10, backgroundColor: "#f5f5f5" },
-  fab: { position: "absolute", right: 16, bottom: 16 },
-  cardBusca: { marginBottom: 16, borderRadius: 12, padding: 8 },
-  input: { marginBottom: 10 },
-  resultado: { marginTop: 10, backgroundColor: "#e0f7fa" },
-  tituloLista: { fontSize: 18, fontWeight: "bold", marginVertical: 10 },
+  container: {
+    flex: 1,
+    padding: 16,
+    backgroundColor: "#f8f9fa"
+  },
+  header: {
+    backgroundColor: "#6200ee",
+    elevation: 4,
+  },
+  title: {
+    color: "white",
+    fontWeight: "bold",
+    fontSize: 20,
+  },
+  searchContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 16,
+    gap: 10,
+  },
+  searchbar: {
+    flex: 1,
+    elevation: 2,
+    backgroundColor: "white",
+  },
+  chip: {
+    backgroundColor: "#6200ee",
+  },
+  listContent: {
+    paddingBottom: 80,
+  },
+  gridContent: {
+    paddingBottom: 80,
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#6c757d",
+    marginBottom: 8,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: "#adb5bd",
+    textAlign: "center",
+  },
+  modal: {
+    backgroundColor: "white",
+    margin: 20,
+    borderRadius: 12,
+  },
+  fab: {
+    position: "absolute",
+    right: 16,
+    bottom: 16,
+    backgroundColor: "#6200ee",
+  },
 });

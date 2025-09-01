@@ -1,62 +1,62 @@
 import * as SQLite from "expo-sqlite";
 
 async function Conexao() {
-  return await SQLite.openDatabaseAsync("FilmesDB");
+  return await SQLite.openDatabaseAsync("ComprasDB");
 }
 
 async function createTable(db: SQLite.SQLiteDatabase) {
   await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS FILME ( 
-      ID_FILME INTEGER PRIMARY KEY AUTOINCREMENT, 
-      TITULO TEXT,
-      ANO TEXT
+    CREATE TABLE IF NOT EXISTS ITEM ( 
+      ID_ITEM INTEGER PRIMARY KEY AUTOINCREMENT, 
+      NOME TEXT,
+      QUANTIDADE TEXT
     );
   `);
-  console.log("Tabela de filmes criada com sucesso.");
+  console.log("Tabela de itens criada com sucesso.");
 }
 
-async function inserirFilme(
+async function inserirItem(
   db: SQLite.SQLiteDatabase,
-  titulo: string,
-  ano: string
+  nome: string,
+  quantidade: string
 ) {
-  await db.runAsync("INSERT INTO FILME (TITULO, ANO) VALUES (?, ?)", [
-    titulo,
-    ano,
+  await db.runAsync("INSERT INTO ITEM (NOME, QUANTIDADE) VALUES (?, ?)", [
+    nome,
+    quantidade,
   ]);
 }
 
-async function selectFilmes(db: SQLite.SQLiteDatabase) {
-  return await db.getAllAsync("SELECT * FROM FILME");
+async function selectItens(db: SQLite.SQLiteDatabase) {
+  return await db.getAllAsync("SELECT * FROM ITEM");
 }
 
-async function selectFilmeId(db: SQLite.SQLiteDatabase, id: number) {
-  return await db.getFirstAsync("SELECT * FROM FILME WHERE ID_FILME = ?", [id]);
+async function selectItemId(db: SQLite.SQLiteDatabase, id: number) {
+  return await db.getFirstAsync("SELECT * FROM ITEM WHERE ID_ITEM = ?", [id]);
 }
 
-async function updateFilme(
+async function updateItem(
   db: SQLite.SQLiteDatabase,
   id: number,
-  titulo: string,
-  ano: string
+  nome: string,
+  quantidade: string
 ) {
-  await db.runAsync("UPDATE FILME SET TITULO = ?, ANO = ? WHERE ID_FILME = ?", [
-    titulo,
-    ano,
+  await db.runAsync("UPDATE ITEM SET NOME = ?, QUANTIDADE = ? WHERE ID_ITEM = ?", [
+    nome,
+    quantidade,
     id,
   ]);
 }
 
-async function deleteFilme(db: SQLite.SQLiteDatabase, id: number) {
-  await db.runAsync("DELETE FROM FILME WHERE ID_FILME = ?", [id]);
+async function deleteItem(db: SQLite.SQLiteDatabase, id: number) {
+  await db.runAsync("DELETE FROM ITEM WHERE ID_ITEM = ?", [id]);
 }
 
 export {
   Conexao,
   createTable,
-  inserirFilme,
-  selectFilmes,
-  selectFilmeId,
-  updateFilme,
-  deleteFilme,
+  inserirItem,
+  selectItens,
+  selectItemId,
+  updateItem,
+  deleteItem,
 };
